@@ -28,6 +28,15 @@ for example:
 
 ```env
 DB_URL=mongodb+srv://username:password@cluster.mongodb.net/final_project
+JWT_ACCESS_SECRET=at-least-32-random-bytes-of-secret-material
+EMAIL_JOB_ENCRYPTION_KEY=base64-of-32-random-bytes
+APP_PUBLIC_URL=http://localhost:3000
+SMTP_HOST=smtp.gmail.com
+SMTP_PORT=587
+SMTP_SECURE=false
+SMTP_USER=your-email@gmail.com
+SMTP_PASS=your-google-app-password
+EMAIL_FROM=your-email@gmail.com
 ```
 
 ## Running the server
@@ -122,6 +131,11 @@ POST /api/v1/auth/logout-all
 
 This requires authentication and revokes all active refresh sessions belonging
 to the current user.
+
+Production MongoDB must be a replica set (Atlas qualifies): password reset and email
+verification use transactions so token consumption and account changes are atomic.
+For Gmail SMTP setup and a safe development diagnostic, see
+[GMAIL_SMTP_SETUP.md](GMAIL_SMTP_SETUP.md).
 
 ## Frontend integration
 

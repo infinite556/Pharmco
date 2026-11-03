@@ -18,8 +18,10 @@ const secret = (name) => {
   return value;
 };
 
-const encode = (value) => Buffer.from(JSON.stringify(value)).toString("base64url");
-const decode = (value) => JSON.parse(Buffer.from(value, "base64url").toString("utf8"));
+const encode = (value) =>
+  Buffer.from(JSON.stringify(value)).toString("base64url");
+const decode = (value) =>
+  JSON.parse(Buffer.from(value, "base64url").toString("utf8"));
 
 const signJwt = (payload, signingSecret) => {
   const header = encode({ alg: ACCESS_ALGORITHM, typ: "JWT" });
@@ -37,10 +39,11 @@ export const accessTokenExpiresInMs = () =>
 export const refreshTokenExpiresInMs = () =>
   durationToMs(process.env.JWT_REFRESH_EXPIRES_IN, "7d");
 
-export const signAccessToken = (id) =>
+export const signAccessToken = (id, tokenVersion = 0) =>
   signJwt(
     {
       sub: String(id),
+      tv: Number(tokenVersion),
       tokenType: "access",
       iat: Math.floor(Date.now() / 1000),
       exp: Math.floor((Date.now() + accessTokenExpiresInMs()) / 1000),
@@ -58,7 +61,10 @@ export const verifyAccessToken = (token) => {
       .update(`${header}.${body}`)
       .digest();
     const received = Buffer.from(signature, "base64url");
-    if (received.length !== expected.length || !crypto.timingSafeEqual(received, expected)) {
+    if (
+      received.length !== expected.length ||
+      !crypto.timingSafeEqual(received, expected)
+    ) {
       throw new Error("Invalid signature");
     }
     const decodedHeader = decode(header);
@@ -69,7 +75,10 @@ export const verifyAccessToken = (token) => {
     if (payload.tokenType !== "access" || typeof payload.sub !== "string") {
       throw new Error("Invalid token purpose");
     }
-    if (!Number.isFinite(payload.exp) || payload.exp <= Math.floor(Date.now() / 1000)) {
+    if (
+      !Number.isFinite(payload.exp) ||
+      payload.exp <= Math.floor(Date.now() / 1000)
+    ) {
       throw new Error("Expired token");
     }
     return payload;
@@ -81,9 +90,13 @@ export const verifyAccessToken = (token) => {
 export const hashToken = (token) =>
   crypto.createHash("sha256").update(token).digest("hex");
 
-export const generateRefreshToken = () => crypto.randomBytes(32).toString("hex");
+export const generateRefreshToken = () =>
+  crypto.randomBytes(32).toString("hex");
 
-export const createRefreshSession = async (userId, token = generateRefreshToken()) => {
+export const createRefreshSession = async (
+  userId,
+  token = generateRefreshToken(),
+) => {
   const expiresAt = new Date(Date.now() + refreshTokenExpiresInMs());
   const session = await RefreshSession.create({
     userId,
@@ -110,7 +123,7 @@ export const rotateRefreshToken = async (token) => {
     { new: true },
   );
   if (!session) throw new AppError("Invalid or expired refresh token.", 401);
-  const user = await User.findOne({ _id: session.userId, isActive: true });
+  const user = await User.findOne({ _id: session.userId, isActive: true }).select("+tokenVersion");
   if (!user) {
     await RefreshSession.updateOne(
       { _id: session._id, revokedAt: null },
@@ -129,16 +142,19 @@ export const revokeRefreshSession = async (token) => {
   );
 };
 
-export const revokeAllRefreshSessions = (userId) =>
+export const revokeAllRefreshSessions = (userId, session) =>
   RefreshSession.updateMany(
     { userId, revokedAt: null },
     { $set: { revokedAt: new Date() } },
+    session ? { session } : undefined,
   );
 
 export const validateAuthConfig = () => {
   secret("JWT_ACCESS_SECRET");
   accessTokenExpiresInMs();
   refreshTokenExpiresInMs();
+  if (!process.env.APP_PUBLIC_URL) throw new Error("APP_PUBLIC_URL must be configured");
+  if (!process.env.EMAIL_JOB_ENCRYPTION_KEY) throw new Error("EMAIL_JOB_ENCRYPTION_KEY must be configured");
 };
 
 export const cookieOptions = {
@@ -148,7 +164,8 @@ export const cookieOptions = {
   domain: process.env.COOKIE_DOMAIN || undefined,
 };
 
-export const accessCookieName = () => process.env.ACCESS_TOKEN_COOKIE_NAME || "accessToken";
+export const accessCookieName = () =>
+  process.env.ACCESS_TOKEN_COOKIE_NAME || "accessToken";
 export const refreshCookieName = () =>
   process.env.REFRESH_TOKEN_COOKIE_NAME || "refreshToken";
 export const refreshCookiePath = () =>
@@ -177,7 +194,10 @@ export const clearAuthCookies = (res) => {
 
 export const getCookie = (req, name) => {
   const header = req.headers.cookie || "";
-  const item = header.split(";").map((part) => part.trim()).find((part) => part.startsWith(`${name}=`));
+  const item = header
+    .split(";")
+    .map((part) => part.trim())
+    .find((part) => part.startsWith(`${name}=`));
   return item ? decodeURIComponent(item.slice(name.length + 1)) : undefined;
 };
 
@@ -189,4 +209,5 @@ export const publicUser = (user) => ({
   role: user.role,
   pointsBlance: user.pointsBlance,
   isActive: user.isActive,
+  emailVerified: user.emailVerified,
 });

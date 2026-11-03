@@ -54,6 +54,8 @@ const userSchema = new mongoose.Schema(
       type: Boolean,
       default: true,
     },
+    emailVerified: { type: Boolean, default: false },
+    tokenVersion: { type: Number, default: 0, select: false },
     passwordConfirm: {
       type: String,
       required: [true, "Please confirm your password"],

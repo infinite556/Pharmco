@@ -14,7 +14,8 @@ export const protect = async (req, res, next) => {
       : getCookie(req, accessCookieName());
     if (!token) throw new AppError("Authentication required.", 401);
     const payload = verifyAccessToken(token);
-    const user = await User.findOne({ _id: payload.sub, isActive: true });
+    const user = await User.findOne({ _id: payload.sub, isActive: true }).select("+tokenVersion");
+    if (user && user.tokenVersion !== payload.tv) throw new AppError("Authentication required.", 401);
     if (!user) throw new AppError("Authentication required.", 401);
     req.user = user;
     next();

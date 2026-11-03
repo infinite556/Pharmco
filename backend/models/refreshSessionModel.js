@@ -30,7 +30,7 @@ const refreshSessionSchema = new mongoose.Schema(
   },
   { timestamps: true },
 );
-
-refreshSessionSchema.index({ expiresAt: 1 }, { expireAfterSeconds: 0 });
-
-export const RefreshSession = mongoose.model("RefreshSession", refreshSessionSchema);
+export const RefreshSession = mongoose.model(
+  "RefreshSession",
+  refreshSessionSchema,
+);

@@ -3,13 +3,20 @@ import dotenv from "dotenv";
 import { connectDB } from "./db/connectDB.js";
 import { authRouter } from "./routers/authRouter.js";
 import { validateAuthConfig } from "./services/authServices.js";
+import { startEmailWorker } from "./services/emailQueue.js";
+import { validateEmailQueueConfig } from "./services/emailQueue.js";
+import { validateEmailConfig } from "./services/emailService.js";
 
 dotenv.config();
 validateAuthConfig();
+validateEmailQueueConfig();
+validateEmailConfig();
 await connectDB();
+startEmailWorker();
 
 const app = express();
 app.use(express.json({ limit: "10kb" }));
+app.use((req, res, next) => { res.set("Cache-Control", "no-store"); res.set("Referrer-Policy", "no-referrer"); next(); });
 app.use("/api/v1/auth", authRouter);
 
 app.use((req, res) => {
