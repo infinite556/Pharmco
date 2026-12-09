@@ -14,8 +14,12 @@ export const protect = async (req, res, next) => {
       : getCookie(req, accessCookieName());
     if (!token) throw new AppError("Authentication required.", 401);
     const payload = verifyAccessToken(token);
-    const user = await User.findOne({ _id: payload.sub, isActive: true }).select("+tokenVersion");
-    if (user && user.tokenVersion !== payload.tv) throw new AppError("Authentication required.", 401);
+    const user = await User.findOne({
+      _id: payload.sub,
+      isActive: true,
+    }).select("+tokenVersion");
+    if (user && user.tokenVersion !== payload.tv)
+      throw new AppError("Authentication required.", 401);
     if (!user) throw new AppError("Authentication required.", 401);
     req.user = user;
     next();
@@ -26,4 +30,14 @@ export const protect = async (req, res, next) => {
         : new AppError("Authentication required.", 401),
     );
   }
+};
+
+export const restrictTo = (...roles) => {
+  return (req, res, next) => {
+    if (!roles.includes(req.user.role)) {
+      next(new AppError("You are not allowed to perform this action.", 403));
+    } else {
+      next();
+    }
+  };
 };
